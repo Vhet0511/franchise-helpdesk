@@ -14,7 +14,8 @@ log = logging.getLogger("helpdesk")
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 PROMPT = (Path(__file__).parent / "prompt.txt").read_text(encoding="utf-8")
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+# Tried in order, so a busy model does not break the chat.
+MODELS = [os.getenv("GEMINI_MODEL", "gemini-3.6-flash"), "gemini-3.5-flash-lite"]
 hits: dict[str, deque] = defaultdict(deque)
 
 
@@ -45,16 +46,17 @@ def chat():
         return jsonify(error="Bad request"), 400
     contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]}
                 for m in messages]
-    try:
-        client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-        reply = client.models.generate_content(
-            model=MODEL, contents=contents, config={"system_instruction": PROMPT})
-        if not reply.text:
-            raise ValueError("empty reply")
-        return jsonify(text=reply.text)
-    except Exception:
-        log.exception("Gemini request failed")
-        return jsonify(error="AI unavailable"), 502
+    for model in MODELS:
+        try:
+            client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+            reply = client.models.generate_content(
+                model=model, contents=contents, config={"system_instruction": PROMPT})
+            if reply.text:
+                return jsonify(text=reply.text)
+            log.warning("Empty reply from %s", model)
+        except Exception:
+            log.exception("Gemini request failed with %s", model)
+    return jsonify(error="AI unavailable"), 502
 
 
 if __name__ == "__main__":
