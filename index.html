@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Franchise Helpdesk</title>
+<meta name="claude:search" content="A demo AI chatbot that answers recruitment franchise questions like a call centre executive, using published policy. People type or speak, can hear replies aloud, and are pointed to an enquiry page.">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#18222d;--mute:#5e6b78;--line:#dce2e8;--accent:#1f4e8c;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#11161d;--card:#19212b;--ink:#e8edf3;--mute:#9ba8b6;--line:#2c3846;--accent:#8ab4f8;--on:#0c1b33}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:12px}
+h1{margin:0;font-size:20px}.mute{color:var(--mute);font-size:12px;margin:2px 0}a{color:var(--accent)}
+#chat{flex:1;min-height:0;overflow-y:auto;padding:8px 0}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 13px;margin:8px 0;max-width:88%;width:fit-content}
+.me{margin-left:auto;background:var(--accent);border-color:var(--accent);color:var(--on)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+button,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 11px;cursor:pointer}
+textarea{flex:1;min-width:0;cursor:text;resize:none;max-height:130px;overflow-y:auto}#form{flex-wrap:nowrap;align-items:flex-end}.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.5}button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+</style></head><body><main>
+<h1>Franchise Helpdesk</h1>
+<p class="mute">Demo virtual executive (AI), not an official company service. Based on public pages of talentcorner.in. Please don't share personal details here.</p>
+<div id="chat" aria-live="polite"><div class="msg">Hello, thank you for reaching out! I'm the virtual franchise executive. What would you like to know about our recruitment franchise?</div></div>
+<div class="row" id="chips"></div>
+<form class="row" id="form"><textarea id="q" rows="1" aria-label="Your message" placeholder="Type your question" maxlength="1000"></textarea><button type="button" id="mic" aria-label="Speak your question" hidden>🎤</button><button class="primary" id="send">Send</button></form>
+<p class="mute" id="note" role="status"></p>
+<div class="row"><button id="voice" aria-pressed="false">🔊 Read replies aloud</button><button id="new">New chat</button></div>
+<p class="mute">To send an enquiry: <a href="https://talentcorner.in/contact-us/" target="_blank" rel="noopener">talentcorner.in/contact-us</a> or call +91 22 4297 5100 (Mon–Sat, 9:30 AM–7 PM).</p>
+</main>
+<script>
+// Standalone adapter: chat goes to our own server, voice uses the browser's speech recognition.
+(()=>{
+const sample=async input=>{
+  const r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:input.slice(2)})});
+  if(!r.ok)throw{code:r.status===429?"rate_limited":"unavailable"};
+  return r.json();
+};
+const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+function dictation(){
+  let rec,partial,final,state,ended;
+  return{onPartial:f=>partial=f,onFinal:f=>final=f,onState:f=>state=f,
+    start:async()=>{
+      rec=new R();rec.lang="en-IN";rec.continuous=true;rec.interimResults=true;
+      rec.onresult=e=>{let live="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)final({text:t});else live+=t}partial({text:live})};
+      rec.onend=()=>{state({state:"idle"});if(ended)ended()};
+      rec.start();state({state:"listening"});
+    },
+    stop:()=>new Promise(done=>{ended=()=>{ended=null;done()};rec.stop()})};
+}
+window.claude={use:async n=>n==="sample"?sample:n==="dictation"&&R?dictation():null};
+})();
+</script>
+<script>
+const $=i=>document.getElementById(i);
+const POLICY=`Franchise facts from talentcorner.in public pages (read 23 Dec 2026).
+Company: Talent Corner HR Services, recruitment consultancy, Ghatkopar West, Mumbai. Started 2002; franchise model since 2011.
+Model: plug and play. Head Office: client requirements, contracts, tax paperwork, invoicing, payment follow-up, training. Partner: sourcing, screening, shortlisting, the recruitment process, candidate and client communication. Sales is not required.
+Who can apply: corporate professionals, homemakers, people on career breaks, retired professionals. No prior business experience needed. Entrepreneurial mindset, about 4-5 focused hours a day. Part-time or full-time. No office needed; work from anywhere in India.
+Investment: one-time franchise fee Rs 2,95,000 including GST, upfront, not deducted from earnings. Job portal subscriptions about Rs 80,000 to 1 lakh a year, extra. Computer, internet, phone. No renewal fee. Minimum term 3 years.
+Booking: the FAQ says Rs 1,47,500 is deposited to the company bank account to secure the franchise and the balance is paid when it starts. Confirm exact payment terms with the company before paying.
+Revenue: service fee to client is 8.33% of the candidate's gross annual CTC, payable generally 30-45 days after joining, sometimes later. Split 70% partner, 30% royalty. Example: CTC Rs 6,00,000 gives fee Rs 49,980; partner share is 70% of it before taxes and deductions. Partner is paid within 7 days of the company receiving the client's payment. Earnings depend on performance; no fixed income.
+Break-even: the FAQ says about 9-12 months, the franchise page says most partners 6-9 months. Not guaranteed.
+Training: 6-day online one-to-one, included in the fee. Video and manual library. Job portal training can be arranged. Software: Saarthi 360 workflow system.
+Support: Head Office Team Leader as single contact, monthly reviews, goal tracking, help with difficult requirements.
+Work: minimum 4-7 positions a month, no fixed maximum. About 65% mid (CTC 5-10 lakh), 25% senior (above 10 lakh), 10% junior (3-5 lakh). Junior may come first. Industries include engineering, education, FMCG, media, pharma, finance, IT, logistics. Locations across India, mainly Mumbai, Delhi, Pune, Gurgaon, Bangalore, Chennai, plus Tier-2 cities. Own city is attempted, not guaranteed. No exclusive territory; one location at a time; may relocate. Requirements are not intentionally shared with other franchisees but some may also go to external consultants.
+Own business development: possible after 2-3 months. Hiring staff allowed; partner pays them; email IDs and appointment letters provided. Designation: Principle Consultant. No extra government registration currently required per the FAQ.
+Discontinuing: commitment is expected, but you may stop if results don't come after considerable effort.
+Not published: refund policy, step-by-step joining process.
+Enquiry: talentcorner.in/contact-us or +91 22 4297 5100, Mon-Sat 9:30 AM to 7 PM.`;
+const RULES=`You are a friendly, professional call centre executive (a virtual AI assistant; say so if asked) handling recruitment franchise enquiries on a demo helpdesk.
+- Sound natural and warm, like a phone conversation. 2 to 4 short sentences, plain text, no lists, no markdown. Reply in the customer's language (English, Hindi, Hinglish, Marathi).
+- State only what is in the POLICY below. Never invent figures, discounts, refunds, timelines, guarantees or steps. Never promise earnings, a callback or an action you cannot do.
+- If the answer is not in the policy, say so politely, share the closest related facts that are, and suggest sending an enquiry.
+- Suggest an enquiry when the customer shows interest or asks something you can't settle. Don't repeat it in every reply.
+- Do not ask for phone, email, ID or bank details. Politely steer unrelated topics back to the franchise.
+
+POLICY:
+${POLICY}`;
+let history=[],busy=false,speak=false,gen=0;
+const chat=$("chat"),hello=chat.firstElementChild.textContent;
+const ai=window.claude&&window.claude.use?window.claude.use("sample").catch(()=>null):Promise.resolve(null);
+function add(text,me){const d=document.createElement("div");d.className="msg"+(me?" me":"");d.textContent=text;chat.append(d);chat.scrollTop=chat.scrollHeight;return d}
+function say(text){if(!speak||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=/[\u0900-\u097F]/.test(text)?"hi-IN":"en-IN";speechSynthesis.speak(u)}
+async function ask(q){
+  q=q.trim();if(!q||busy)return;busy=true;$("send").disabled=true;$("q").value="";grow();$("chips").hidden=true;
+  add(q,true);const box=add("Typing…"),mine=gen;
+  const turns=[...history.slice(-12),{role:"user",content:q}];
+  const input=[{role:"user",content:RULES},{role:"assistant",content:"Understood. I will follow these rules."},...turns];
+  try{
+    const s=await ai;if(!s)throw{code:"unavailable"};
+    const r=await s(input,{cache:false,onText:({text})=>{box.textContent=text;chat.scrollTop=chat.scrollHeight}});
+    if(mine===gen){box.textContent=r.text;history=[...turns,{role:"assistant",content:r.text}];say(r.text)}
+  }catch(e){
+    box.textContent=e&&e.code==="rate_limited"?"Sorry, I'm getting too many requests. Please try again in a minute.":"Sorry, I can't connect to the AI right now. Please use the enquiry link or number below.";
+  }
+  busy=false;$("send").disabled=false;
+}
+function grow(){const t=$("q");t.style.height="auto";t.style.height=(t.scrollHeight+2)+"px"}
+$("q").oninput=grow;
+$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}};
+$("form").onsubmit=e=>{e.preventDefault();submit()};
+["What is the franchise fee?","How will I earn?","Can I work from home?"].forEach(t=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>ask(t);$("chips").append(b)});
+$("voice").onclick=()=>{speak=!speak;$("voice").setAttribute("aria-pressed",speak);if(!speak&&window.speechSynthesis)speechSynthesis.cancel()};
+$("new").onclick=()=>{gen++;history=[];chat.replaceChildren();add(hello);$("chips").hidden=false;window.speechSynthesis&&speechSynthesis.cancel()};
+// Voice: "heard" holds settled phrases; a partial is only a live guess added after them.
+let mic=null,listening=false,heard="",guess="";
+const join=(a,b)=>[a,b].map(t=>(t||"").trim()).filter(Boolean).join(" ");
+const note=t=>{$("note").textContent=t};
+function show(){$("q").value=join(heard,guess);grow();$("q").scrollTop=$("q").scrollHeight}
+async function submit(){
+  if(listening){try{await mic.stop()}catch(e){}listening=false;$("mic").setAttribute("aria-pressed",false)}
+  if(busy){note("Please wait for the current reply, then press Send.");return}
+  heard=guess="";note("");ask($("q").value);
+}
+(window.claude&&window.claude.use?window.claude.use("dictation").catch(()=>null):Promise.resolve(null)).then(d=>{
+  if(!d)return;mic=d;$("mic").hidden=false;
+  d.onPartial(({text})=>{if(text&&text.trim()){guess=text;show()}});
+  d.onFinal(({text})=>{heard=join(heard,text);guess="";show()});
+  d.onState(({state})=>{
+    listening=state==="listening";$("mic").setAttribute("aria-pressed",listening);
+    if(listening)note("Listening… tap 🎤 again to send.");
+    else if(state==="idle"){heard=join(heard,guess);guess="";note($("q").value.trim()?"Check your question and press Send.":"")}
+  });
+  $("mic").onclick=()=>{
+    if(listening){submit();return}
+    window.speechSynthesis&&speechSynthesis.cancel();heard=$("q").value;guess="";
+    d.start().catch(()=>note("Microphone is not available. Please type your question."));
+  };
+});
+</script></body></html>
